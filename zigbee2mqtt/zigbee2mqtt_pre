@@ -8,13 +8,16 @@ set -e
 # Overridable for the tests only.
 fs="${Z2M_DATA_DIR:-/mnt/calaos/zigbee2mqtt}"
 
-mkdir -p ${fs}
+mkdir -p "${fs}"
 
 if [ ! -e "${fs}/configuration.yaml" ]
 then
-cat > ${fs}/configuration.yaml <<- EOF
+cat > "${fs}/configuration.yaml" <<- EOF
+version: 5
+
 # Home Assistant integration (MQTT discovery)
-homeassistant: false
+homeassistant:
+  enabled: false
 
 # MQTT settings
 mqtt:
@@ -32,7 +35,8 @@ serial:
   # detects the type itself. start_z2mqtt reads this port to pass --device.
   port: /dev/ttyACM0
 
-frontend: true
+frontend:
+  enabled: true
 EOF
 
 echo "Initial Zigbee2mqtt config file created."

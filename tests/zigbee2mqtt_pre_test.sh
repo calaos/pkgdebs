@@ -29,7 +29,8 @@ cfg=$d/configuration.yaml
 grep -q 'permit_join' "$cfg" && fail "new config has permit_join"
 grep -q '^ *adapter:' "$cfg" && fail "new config forces an adapter"
 grep -q '^  port: /dev/ttyACM0$' "$cfg" || fail "new config lost the serial port"
-grep -q '^frontend: true$' "$cfg" || fail "new config lost the frontend"
+grep -q '^version: 5$' "$cfg" || fail "new config is not in the 2.x format"
+grep -q '^  enabled: true$' "$cfg" || fail "new config lost the frontend"
 ls "$d"/*.bak >/dev/null 2>&1 && fail "backup made on a new install"
 
 # Idempotent
@@ -72,6 +73,20 @@ echo 'permit_join: true' > "$d/configuration.yaml"
 echo original > "$d/configuration.yaml.calaos-1x.bak"
 run_pre "$d"
 [ "$(cat "$d/configuration.yaml.calaos-1x.bak")" = original ] || fail "existing backup overwritten"
+
+# start_z2mqtt: arguments given to podman (udev mount is needed for adapter auto-detection)
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/podman" <<'SH'
+#!/bin/bash
+printf '%s\n' "$@" > "$PODMAN_ARGS"
+SH
+chmod +x "$TMP/bin/podman"
+d=$TMP/new
+PODMAN_ARGS=$TMP/podman.args PATH="$TMP/bin:$PATH" Z2M_DATA_DIR=$d IMAGE_SRC=img:1 \
+    "$ROOT/zigbee2mqtt/start_z2mqtt" "$TMP/cid" >"$TMP/out" 2>&1 || fail "start_z2mqtt failed: $(cat "$TMP/out")"
+grep -qx -- '--device' "$TMP/podman.args" && grep -qx '/dev/ttyACM0' "$TMP/podman.args" || fail "podman: no --device for the serial port"
+grep -qx -- '/run/udev:/run/udev:ro' "$TMP/podman.args" || fail "podman: /run/udev not mounted read-only"
+grep -qx -- "$d:/app/data" "$TMP/podman.args" || fail "podman: data dir not mounted"
 
 [ "$failures" -eq 0 ] && echo "zigbee2mqtt_pre tests passed"
 exit "$failures"
