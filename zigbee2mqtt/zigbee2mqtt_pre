@@ -37,6 +37,14 @@ serial:
 
 frontend:
   enabled: true
+
+# Without this section zigbee2mqtt falls back to public default values, shared
+# by every install. GENERATE makes it draw them at first start and write them
+# back to this file; they must never change afterwards (re-pairing needed).
+advanced:
+  network_key: GENERATE
+  pan_id: GENERATE
+  ext_pan_id: GENERATE
 EOF
 
 echo "Initial Zigbee2mqtt config file created."

@@ -31,6 +31,11 @@ grep -q '^ *adapter:' "$cfg" && fail "new config forces an adapter"
 grep -q '^  port: /dev/ttyACM0$' "$cfg" || fail "new config lost the serial port"
 grep -q '^version: 5$' "$cfg" || fail "new config is not in the 2.x format"
 grep -q '^  enabled: true$' "$cfg" || fail "new config lost the frontend"
+for k in network_key pan_id ext_pan_id
+do
+    grep -qx "  $k: GENERATE" "$cfg" || fail "new config: $k is not GENERATE"
+done
+grep -c '^advanced:$' "$cfg" | grep -qx 1 || fail "new config: advanced section missing or duplicated"
 ls "$d"/*.bak >/dev/null 2>&1 && fail "backup made on a new install"
 
 # Idempotent
@@ -59,6 +64,7 @@ bak=$d/configuration.yaml.calaos-1x.bak
 run_pre "$d"
 cmp -s "$bak" "$TMP/old.orig" || fail "backup missing or different from the 1.x config"
 cmp -s "$d/configuration.yaml" "$TMP/old.orig" || fail "existing config modified"
+grep -q GENERATE "$d/configuration.yaml" && fail "GENERATE added to an existing 1.x config"
 
 # Backup taken once, never overwritten, even after zigbee2mqtt 2 migrated the file
 printf 'version: 5\nhomeassistant: false\n' > "$d/configuration.yaml"
@@ -73,6 +79,24 @@ echo 'permit_join: true' > "$d/configuration.yaml"
 echo original > "$d/configuration.yaml.calaos-1x.bak"
 run_pre "$d"
 [ "$(cat "$d/configuration.yaml.calaos-1x.bak")" = original ] || fail "existing backup overwritten"
+
+# Existing 2.x configs, with and without advanced: never touched
+d=$TMP/v2plain
+mkdir -p "$d"
+printf 'version: 5\nhomeassistant:\n  enabled: false\n' > "$d/configuration.yaml"
+cp "$d/configuration.yaml" "$TMP/v2plain.orig"
+d2=$TMP/v2adv
+mkdir -p "$d2"
+printf 'version: 5\nadvanced:\n  network_key: [1, 2, 3]\n  pan_id: 6754\n' > "$d2/configuration.yaml"
+cp "$d2/configuration.yaml" "$TMP/v2adv.orig"
+for n in 1 2
+do
+    run_pre "$d"
+    run_pre "$d2"
+    cmp -s "$d/configuration.yaml" "$TMP/v2plain.orig" || fail "2.x config without advanced modified (run $n)"
+    cmp -s "$d2/configuration.yaml" "$TMP/v2adv.orig" || fail "2.x config with advanced modified (run $n)"
+done
+ls "$d"/*.bak "$d2"/*.bak >/dev/null 2>&1 && fail "backup made for a 2.x config"
 
 # start_z2mqtt: arguments given to podman (udev mount is needed for adapter auto-detection)
 mkdir -p "$TMP/bin"
