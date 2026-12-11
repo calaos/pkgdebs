@@ -1,0 +1,92 @@
+#!/bin/bash
+# Offline tests of zigbee2mqtt_pre. Needs bash only.
+
+set -uo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+SCRIPT=$ROOT/zigbee2mqtt/zigbee2mqtt_pre
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+failures=0
+
+fail()
+{
+    echo "FAIL: $*"
+    failures=$((failures + 1))
+}
+
+run_pre()
+{
+    Z2M_DATA_DIR=$1 "$SCRIPT" >"$TMP/out" 2>&1 || fail "zigbee2mqtt_pre failed: $(cat "$TMP/out")"
+}
+
+# New install
+d=$TMP/new
+run_pre "$d"
+cfg=$d/configuration.yaml
+[ -f "$cfg" ] || fail "no config created"
+grep -q 'permit_join' "$cfg" && fail "new config has permit_join"
+grep -q '^ *adapter:' "$cfg" && fail "new config forces an adapter"
+grep -q '^  port: /dev/ttyACM0$' "$cfg" || fail "new config lost the serial port"
+grep -q '^version: 5$' "$cfg" || fail "new config is not in the 2.x format"
+grep -q '^  enabled: true$' "$cfg" || fail "new config lost the frontend"
+ls "$d"/*.bak >/dev/null 2>&1 && fail "backup made on a new install"
+
+# Idempotent
+cp "$cfg" "$TMP/new.cfg"
+run_pre "$d"
+cmp -s "$cfg" "$TMP/new.cfg" || fail "second start changed the new config"
+
+# Existing 1.x config
+d=$TMP/old
+mkdir -p "$d"
+cat > "$d/configuration.yaml" <<'YAML'
+homeassistant: false
+permit_join: true
+mqtt:
+  base_topic: zigbee2mqtt
+  server: 'mqtt://127.0.0.1'
+serial:
+  port: /dev/ttyUSB1
+  adapter: ezsp
+devices:
+  '0x00124b0018ed3ddf':
+    friendly_name: kitchen
+YAML
+cp "$d/configuration.yaml" "$TMP/old.orig"
+bak=$d/configuration.yaml.calaos-1x.bak
+run_pre "$d"
+cmp -s "$bak" "$TMP/old.orig" || fail "backup missing or different from the 1.x config"
+cmp -s "$d/configuration.yaml" "$TMP/old.orig" || fail "existing config modified"
+
+# Backup taken once, never overwritten, even after zigbee2mqtt 2 migrated the file
+printf 'version: 5\nhomeassistant: false\n' > "$d/configuration.yaml"
+run_pre "$d"
+cmp -s "$bak" "$TMP/old.orig" || fail "backup overwritten after migration"
+[ "$(ls "$d" | wc -l)" -eq 2 ] || fail "unexpected files: $(ls "$d")"
+
+# Edited 1.x config, backup already there: kept as is
+d=$TMP/twice
+mkdir -p "$d"
+echo 'permit_join: true' > "$d/configuration.yaml"
+echo original > "$d/configuration.yaml.calaos-1x.bak"
+run_pre "$d"
+[ "$(cat "$d/configuration.yaml.calaos-1x.bak")" = original ] || fail "existing backup overwritten"
+
+# start_z2mqtt: arguments given to podman (udev mount is needed for adapter auto-detection)
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/podman" <<'SH'
+#!/bin/bash
+printf '%s\n' "$@" > "$PODMAN_ARGS"
+SH
+chmod +x "$TMP/bin/podman"
+d=$TMP/new
+PODMAN_ARGS=$TMP/podman.args PATH="$TMP/bin:$PATH" Z2M_DATA_DIR=$d IMAGE_SRC=img:1 \
+    "$ROOT/zigbee2mqtt/start_z2mqtt" "$TMP/cid" >"$TMP/out" 2>&1 || fail "start_z2mqtt failed: $(cat "$TMP/out")"
+grep -qx -- '--device' "$TMP/podman.args" && grep -qx '/dev/ttyACM0' "$TMP/podman.args" || fail "podman: no --device for the serial port"
+grep -qx -- '/run/udev:/run/udev:ro' "$TMP/podman.args" || fail "podman: /run/udev not mounted read-only"
+grep -qx -- "$d:/app/data" "$TMP/podman.args" || fail "podman: data dir not mounted"
+
+[ "$failures" -eq 0 ] && echo "zigbee2mqtt_pre tests passed"
+exit "$failures"

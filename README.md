@@ -166,7 +166,7 @@ The same steps run locally, without network, from fetched indexes:
 ./calaos_os_release prepare dev 2026.12~dev.0 apt-index calaos-meta notes.md
 ./calaos_os_release prepare dev "" apt-index calaos-meta notes.md   # computed
 ./calaos_os_release next dev 2026.11 2026.11 2026.11.1~dev.2        # 2026.11.1~dev.3
-make test        # offline tests of calaos_os_release, in the builder image
+make test        # offline tests of calaos_os_release, validate_dispatch and zigbee2mqtt_pre, in the builder image
 ```
 
 `prepare` rewrites `calaos-meta/debian/{control,changelog}` in place: do not

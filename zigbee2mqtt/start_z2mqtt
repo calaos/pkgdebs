@@ -8,11 +8,12 @@ cidfile=$1
     exit 1
 }
 
-fs="/mnt/calaos/zigbee2mqtt"
+# Overridable for the tests only.
+fs="${Z2M_DATA_DIR:-/mnt/calaos/zigbee2mqtt}"
 
 devlist()
 {
-    grep '/dev/' ${fs}/configuration.yaml | awk '{print $2}'
+    grep '/dev/' "${fs}"/configuration.yaml | awk '{print $2}'
 }
 
 append_dev_opts()
@@ -30,7 +31,8 @@ podman run \
         --name=zigbee2mqtt \
         --cidfile="${cidfile}" --replace --rm --tz=local \
         --sdnotify=conmon -d \
-        -v /mnt/calaos/zigbee2mqtt:/app/data \
+        -v "${fs}":/app/data \
+        -v /run/udev:/run/udev:ro \
         --network=host \
         --pull=never \
         --replace \
