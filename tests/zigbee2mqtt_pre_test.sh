@@ -31,11 +31,9 @@ grep -q '^ *adapter:' "$cfg" && fail "new config forces an adapter"
 grep -q '^  port: /dev/ttyACM0$' "$cfg" || fail "new config lost the serial port"
 grep -q '^version: 5$' "$cfg" || fail "new config is not in the 2.x format"
 grep -q '^  enabled: true$' "$cfg" || fail "new config lost the frontend"
-for k in network_key pan_id ext_pan_id
-do
-    grep -qx "  $k: GENERATE" "$cfg" || fail "new config: $k is not GENERATE"
-done
 grep -c '^advanced:$' "$cfg" | grep -qx 1 || fail "new config: advanced section missing or duplicated"
+[ "$(grep -A3 '^advanced:$' "$cfg" | tail -n +2)" = "$(printf '  network_key: GENERATE\n  pan_id: GENERATE\n  ext_pan_id: GENERATE')" ] \
+    || fail "new config: the three GENERATE keys are not under advanced"
 ls "$d"/*.bak >/dev/null 2>&1 && fail "backup made on a new install"
 
 # Idempotent
@@ -65,6 +63,14 @@ run_pre "$d"
 cmp -s "$bak" "$TMP/old.orig" || fail "backup missing or different from the 1.x config"
 cmp -s "$d/configuration.yaml" "$TMP/old.orig" || fail "existing config modified"
 grep -q GENERATE "$d/configuration.yaml" && fail "GENERATE added to an existing 1.x config"
+
+# Config lost but database.db kept: the network exists, no GENERATE
+l=$TMP/lostcfg
+mkdir -p "$l"
+echo db > "$l/database.db"
+run_pre "$l"
+grep -q '^  port: /dev/ttyACM0$' "$l/configuration.yaml" || fail "recreated config lost the serial port"
+grep -q 'GENERATE\|^advanced:' "$l/configuration.yaml" && fail "GENERATE written next to an existing database.db"
 
 # Backup taken once, never overwritten, even after zigbee2mqtt 2 migrated the file
 printf 'version: 5\nhomeassistant: false\n' > "$d/configuration.yaml"

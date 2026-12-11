@@ -38,14 +38,22 @@ serial:
 frontend:
   enabled: true
 
-# Without this section zigbee2mqtt falls back to public default values, shared
-# by every install. GENERATE makes it draw them at first start and write them
-# back to this file; they must never change afterwards (re-pairing needed).
+EOF
+
+# database.db means a network already exists: GENERATE would draw new keys that
+# no longer match it, so keep zigbee2mqtt's defaults (those of the old network).
+# Otherwise the defaults are public and shared by every install: draw our own at
+# first start (written back by zigbee2mqtt, must never change afterwards).
+if [ ! -e "${fs}/database.db" ]
+then
+cat >> "${fs}/configuration.yaml" <<- EOF
+
 advanced:
   network_key: GENERATE
   pan_id: GENERATE
   ext_pan_id: GENERATE
 EOF
+fi
 
 echo "Initial Zigbee2mqtt config file created."
 elif ! grep -q '^version:' "${fs}/configuration.yaml"
