@@ -37,9 +37,9 @@ for your own build changes) before committing.
 
 ## Verifying a change
 
-`make test` runs the offline tests of `calaos_os_release` and
-`validate_dispatch` in the builder (the first needs dpkg, absent on
-non-Debian hosts; the second needs bash only). For packaging, the check is a
+`make test` runs the offline tests of `calaos_os_release`,
+`validate_dispatch` and `zigbee2mqtt_pre` in the builder (the first needs dpkg, absent on
+non-Debian hosts; the others need bash only). For packaging, the check is a
 build: `make build-<dir> PKGVERSION=0.0.1`
 (runs `dpkg-buildpackage` and `lintian`; lintian errors fail the build).
 Network is needed: `calaos-keyring` downloads
