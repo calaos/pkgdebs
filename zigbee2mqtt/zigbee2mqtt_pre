@@ -12,6 +12,10 @@ mkdir -p "${fs}"
 
 if [ ! -e "${fs}/configuration.yaml" ]
 then
+# device_options.retain: calaos-server subscribes without asking for the state,
+# so after its restart it reads the last value from the broker (also for
+# sleeping battery devices). Only for new installs: existing configs are never
+# edited.
 cat > "${fs}/configuration.yaml" <<- EOF
 version: 5
 
@@ -37,6 +41,9 @@ serial:
 
 frontend:
   enabled: true
+
+device_options:
+  retain: true
 
 EOF
 
