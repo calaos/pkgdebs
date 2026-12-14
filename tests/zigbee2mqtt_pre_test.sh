@@ -75,7 +75,8 @@ echo db > "$l/database.db"
 run_pre "$l"
 grep -q '^  port: /dev/ttyACM0$' "$l/configuration.yaml" || fail "recreated config lost the serial port"
 grep -q 'GENERATE\|^advanced:' "$l/configuration.yaml" && fail "GENERATE written next to an existing database.db"
-grep -qx '  retain: true' "$l/configuration.yaml" || fail "recreated config lost retain"
+[ "$(grep -A1 '^device_options:$' "$l/configuration.yaml" | tail -n +2)" = "  retain: true" ] \
+    || fail "recreated config lost device_options.retain: true"
 
 # Backup taken once, never overwritten, even after zigbee2mqtt 2 migrated the file
 printf 'version: 5\nhomeassistant: false\n' > "$d/configuration.yaml"
