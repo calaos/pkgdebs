@@ -35,6 +35,9 @@ grep -c '^advanced:$' "$cfg" | grep -qx 1 || fail "new config: advanced section 
 [ "$(grep -A3 '^advanced:$' "$cfg" | tail -n +2)" = "$(printf '  network_key: GENERATE\n  pan_id: GENERATE\n  ext_pan_id: GENERATE')" ] \
     || fail "new config: the three GENERATE keys are not under advanced"
 ls "$d"/*.bak >/dev/null 2>&1 && fail "backup made on a new install"
+[ "$(grep -A1 '^device_options:$' "$cfg" | tail -n +2)" = "  retain: true" ] \
+    || fail "new config: device_options.retain: true missing"
+grep -c '^device_options:$' "$cfg" | grep -qx 1 || fail "new config: device_options duplicated"
 
 # Idempotent
 cp "$cfg" "$TMP/new.cfg"
@@ -63,6 +66,7 @@ run_pre "$d"
 cmp -s "$bak" "$TMP/old.orig" || fail "backup missing or different from the 1.x config"
 cmp -s "$d/configuration.yaml" "$TMP/old.orig" || fail "existing config modified"
 grep -q GENERATE "$d/configuration.yaml" && fail "GENERATE added to an existing 1.x config"
+grep -q 'device_options\|retain' "$d/configuration.yaml" && fail "retain added to an existing 1.x config"
 
 # Config lost but database.db kept: the network exists, no GENERATE
 l=$TMP/lostcfg
@@ -71,6 +75,7 @@ echo db > "$l/database.db"
 run_pre "$l"
 grep -q '^  port: /dev/ttyACM0$' "$l/configuration.yaml" || fail "recreated config lost the serial port"
 grep -q 'GENERATE\|^advanced:' "$l/configuration.yaml" && fail "GENERATE written next to an existing database.db"
+grep -qx '  retain: true' "$l/configuration.yaml" || fail "recreated config lost retain"
 
 # Backup taken once, never overwritten, even after zigbee2mqtt 2 migrated the file
 printf 'version: 5\nhomeassistant: false\n' > "$d/configuration.yaml"

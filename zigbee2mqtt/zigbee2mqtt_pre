@@ -38,6 +38,12 @@ serial:
 frontend:
   enabled: true
 
+# Retained state: calaos-server subscribes without asking for the state, so
+# after its restart it reads the last value from the broker (also for sleeping
+# battery devices). Only for new installs: existing configs are never edited.
+device_options:
+  retain: true
+
 EOF
 
 # database.db means a network already exists: GENERATE would draw new keys that
